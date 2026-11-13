@@ -2,13 +2,13 @@ namespace QStudy_Hub.Models;
 
 public sealed record UserProfile(int UserId, string FullName, string Username, string Email, string? ProfilePicture, string Program = "Computer Science", string Bio = "", string AcademicGoals = "Build consistent study habits and finish the semester strong.");
 
-public sealed record Note(int NoteId, int UserId, string Title, string Subject, string Content, bool IsPinned, bool IsFavorite, DateTime CreatedAt, DateTime UpdatedAt);
+public sealed record Note(int NoteId, int UserId, string Title, string Subject, string Content, bool IsPinned, bool IsFavorite, DateTime CreatedAt, DateTime UpdatedAt, bool IsCompleted = false);
 
-public sealed record Reviewer(int ReviewerId, int UserId, string Title, string Subject, string? Category, string FileName, string FilePath, DateTime UploadedAt, bool IsRead = false, string Content = "");
+public sealed record Reviewer(int ReviewerId, int UserId, string Title, string Subject, string? Category, string FileName, string FilePath, DateTime UploadedAt, bool IsRead = false, string Content = "", DateTime? ReadAt = null);
 
-public sealed record PlannerTask(int PlannerId, int UserId, string TaskName, string? Description, DateTime DueDate, string Priority, string Status, DateTime CreatedAt);
+public sealed record PlannerTask(int PlannerId, int UserId, string TaskName, string? Description, DateTime DueDate, string Priority, string Status, DateTime CreatedAt, DateTime? CompletedAt = null);
 
-public sealed record Assignment(int AssignmentId, int UserId, string Subject, string Title, string? Description, DateTime DueDate, string Priority, string Status, DateTime CreatedAt);
+public sealed record Assignment(int AssignmentId, int UserId, string Subject, string Title, string? Description, DateTime DueDate, string Priority, string Status, DateTime CreatedAt, DateTime? CompletedAt = null);
 
 public sealed record ScheduleItem(int ScheduleId, int UserId, string Title, string ScheduleType, string? Subject, DateTime StartsAt, DateTime EndsAt, string? Location);
 
@@ -30,7 +30,19 @@ public sealed record ProgressSnapshot(int ProgressId, int UserId, decimal Assign
 
 public sealed record ActivityLog(long ActivityId, int UserId, string ActivityType, string? EntityType, int? EntityId, string? Description, DateTime CreatedAt);
 
-public sealed record DashboardSummary(int TotalNotes, int TotalReviewers, int TotalAssignments, int CompletedAssignments, int TasksCompleted, int StudyHours, int StudyStreak, decimal ProductivityScore, decimal WeeklyProgress);
+public sealed record DashboardSummary(
+    int TotalNotes,
+    int CompletedNotes,
+    int TotalReviewers,
+    int CompletedReviewers,
+    int TotalAssignments,
+    int CompletedAssignments,
+    int TotalTasks,
+    int CompletedTasks,
+    int StudyHours,
+    int StudyStreak,
+    decimal ProductivityScore,
+    decimal WeeklyProgress);
 
 public sealed record SearchResult(string Category, int Id, string Title, string? Description, DateTime UpdatedAt);
 

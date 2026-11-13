@@ -14,7 +14,7 @@ $success = flash('success');
 		<p class="text-primary fw-semibold mb-2">STUDY SMARTER</p>
 		<h1 class="display-4 fw-bold">Your focused space for better study habits.</h1>
 		<p class="lead text-secondary">Organize notes, assignments, schedules, study goals, and review materials in one secure hub.</p>
-		<div class="d-flex gap-2">
+		<div class="d-flex gap-2 index-actions">
 			<a class="btn btn-primary btn-lg" href="register.php">Create account</a>
 			<a class="btn btn-outline-primary btn-lg" href="login.php">Log in</a>
 		</div>

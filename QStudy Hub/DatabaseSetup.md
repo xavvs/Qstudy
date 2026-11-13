@@ -35,6 +35,64 @@ Do not commit passwords or a production connection string to the repository. Pre
 
 The schema creates referenced tables before dependent foreign keys and applies `ON DELETE CASCADE` for user-owned records. Existing installations should be backed up before applying the script; `CREATE TABLE IF NOT EXISTS` preserves existing rows, while new columns should be migrated explicitly if an older database was already created.
 
+## Dashboard progress migration for existing databases
+
+After backing up the database, run the idempotent migration:
+
+```powershell
+mysql -u root -p qstudyhub < QStudyHub/sql/2025-01-dashboard-progress.sql
+```
+
+For databases created from an older schedule schema, also run:
+
+```powershell
+mysql -u root -p qstudyhub < QStudyHub/sql/2026-03-schedules-compatibility.sql
+```
+
+This adds the schedule columns required by the dashboard query, including `title`, `schedule_type`, `subject`, `starts_at`, `ends_at`, and `location`.
+
+The migration adds:
+
+- `notes.is_completed` for notes completion progress.
+- `study_planner.completed_at` for task completion history.
+- `assignments.completed_at` for assignment completion history.
+- `reviewers.is_read` and `reviewers.read_at` for reviewer progress.
+
+Existing completed tasks and assignments receive the migration timestamp as a baseline `completed_at`; records that are not completed remain `NULL`. Existing read reviewers receive a baseline `read_at`. Historical completion dates cannot be reconstructed unless an activity log contains them.
+
+If the existing `study_planner` table predates the current schema, also apply:
+
+```powershell
+mysql -u root -p qstudyhub < QStudyHub/sql/2026-01-study-planner-priority.sql
+```
+
+This adds the `study_planner.priority` column used when creating or editing planner tasks. The dashboard can read older planner rows before this migration, using `Medium` as their display priority, but task writes require the column.
+
+For databases that are missing multiple fields such as `notes.is_pinned`, `study_planner.completed_at`, or `reviewers.is_read`, apply the complete compatibility migration instead:
+
+```powershell
+mysql -u root -p qstudyhub < QStudyHub/sql/2026-02-legacy-schema-compatibility.sql
+```
+
+This migration is safe to rerun and adds all current progress, planner, note, and reviewer columns.
+
+It also creates the `study_sessions` and `activity_logs` tables when they are missing. These tables are required by study-time tracking, dashboard study-hour metrics, and activity logging.
+
+The dashboard does not require the optional `flashcards` table to calculate its metrics. Flashcard features do require the complete schema script, which creates that table.
+
+Verify the migration with:
+
+```sql
+DESCRIBE notes;
+DESCRIBE study_planner;
+DESCRIBE assignments;
+DESCRIBE reviewers;
+SELECT COUNT(*) AS completed_tasks FROM study_planner WHERE status = 'Completed' AND completed_at IS NOT NULL;
+SELECT COUNT(*) AS completed_assignments FROM assignments WHERE status = 'Completed' AND completed_at IS NOT NULL;
+SHOW TABLES LIKE 'study_sessions';
+SHOW TABLES LIKE 'activity_logs';
+```
+
 ## 3. Run the application
 
 Start Visual Studio from the configured environment, or launch it from the same PowerShell session so the process inherits the variables. Signup creates a BCrypt password hash in `users.password_hash`; login verifies that hash and updates `users.last_login`.

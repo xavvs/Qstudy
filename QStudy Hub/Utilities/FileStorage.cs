@@ -2,7 +2,7 @@ namespace QStudy_Hub.Utilities;
 
 public sealed class FileStorage
 {
-    private static readonly HashSet<string> ReviewerExtensions = new(StringComparer.OrdinalIgnoreCase) { ".pdf", ".docx", ".ppt", ".pptx" };
+    private static readonly HashSet<string> ReviewerExtensions = new(StringComparer.OrdinalIgnoreCase) { ".pdf", ".docx", ".ppt", ".pptx", ".txt", ".md", ".rtf" };
     private readonly string rootPath;
 
     public FileStorage(string? rootPath = null)
@@ -14,7 +14,7 @@ public sealed class FileStorage
     {
         if (!File.Exists(sourcePath)) throw new FileNotFoundException("The selected file was not found.", sourcePath);
         var extension = Path.GetExtension(sourcePath);
-        if (!ReviewerExtensions.Contains(extension)) throw new InvalidDataException("Only PDF, DOCX, PPT, and PPTX reviewer files are supported.");
+        if (!ReviewerExtensions.Contains(extension)) throw new InvalidDataException("Only PDF, DOCX, PPT, PPTX, TXT, MD, and RTF reviewer files are supported.");
         var directory = Path.Combine(rootPath, "Reviewers");
         Directory.CreateDirectory(directory);
         var fileName = $"{Guid.NewGuid():N}{extension.ToLowerInvariant()}";

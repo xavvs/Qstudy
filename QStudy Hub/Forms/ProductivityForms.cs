@@ -30,14 +30,14 @@ public sealed class PlannerForm : ModuleForm
 {
     private readonly ListBox list=new(){Width=820,Height=420}; private readonly PlannerRepository repository=new();
     public PlannerForm():base("Study Planner"){Layout.Controls.Add(Heading("Study planner"));Layout.Controls.Add(list);Load+=async(_,_)=>await ReloadAsync();}
-    private async Task ReloadAsync(){try{list.Items.Clear();foreach(var task in await repository.ListAsync(UserId))list.Items.Add($"{task.DueDate:d}  {task.Status}  {task.TaskName}");}catch(MySqlConnector.MySqlException){list.Items.Clear();foreach(var task in DemoDataStore.Snapshot.PlannerTasks)list.Items.Add($"{task.DueDate:d}  {task.Status}  {task.TaskName}");}}
+    private async Task ReloadAsync(){try{list.Items.Clear();foreach(var task in await repository.ListAsync(UserId))list.Items.Add($"{task.DueDate:d}  {task.Status}  {task.TaskName}");}catch(MySqlConnector.MySqlException){list.Items.Clear();foreach(var task in DemoDataStore.SnapshotForUser(UserId).PlannerTasks)list.Items.Add($"{task.DueDate:d}  {task.Status}  {task.TaskName}");}}
 }
 
 public sealed class AssignmentsForm : ModuleForm
 {
     private readonly ListBox list=new(){Width=820,Height=420}; private readonly AssignmentRepository repository=new();
     public AssignmentsForm():base("Assignments"){Layout.Controls.Add(Heading("Assignments"));var complete=new Button{Text="Mark selected complete"};complete.Click+=async(_,_)=>await CompleteAsync();Layout.Controls.Add(complete);Layout.Controls.Add(list);Load+=async(_,_)=>await ReloadAsync();}
-    private async Task ReloadAsync(){try{list.Items.Clear();foreach(var item in await repository.ListAsync(UserId))list.Items.Add($"{item.DueDate:d}  {item.Status}  {item.Title}");}catch(MySqlConnector.MySqlException){list.Items.Clear();foreach(var item in DemoDataStore.Snapshot.LatestAssignments)list.Items.Add($"{item.DueDate:d}  {item.Status}  {item.Title}");}}
+    private async Task ReloadAsync(){try{list.Items.Clear();foreach(var item in await repository.ListAsync(UserId))list.Items.Add($"{item.DueDate:d}  {item.Status}  {item.Title}");}catch(MySqlConnector.MySqlException){list.Items.Clear();foreach(var item in DemoDataStore.SnapshotForUser(UserId).LatestAssignments)list.Items.Add($"{item.DueDate:d}  {item.Status}  {item.Title}");}}
     private async Task CompleteAsync(){if(list.SelectedIndex<0)return;try{var items=await repository.ListAsync(UserId);await repository.SetStatusAsync(UserId,items[list.SelectedIndex].AssignmentId,"Completed");}catch(MySqlConnector.MySqlException){}await ReloadAsync();}
 }
 

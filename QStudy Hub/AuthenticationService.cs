@@ -35,7 +35,9 @@ internal sealed class AuthenticationService
                 if (await reader.ReadAsync(cancellationToken))
                 {
                     var existingEmail = reader.GetString("email");
-                    return string.Equals(existingEmail, email, StringComparison.OrdinalIgnoreCase) ? RegistrationResult.DuplicateEmail : RegistrationResult.DuplicateUsername;
+                    var existingUsername = reader.GetString("username");
+                    if (string.Equals(existingEmail, email, StringComparison.OrdinalIgnoreCase)) return RegistrationResult.DuplicateEmail;
+                    if (string.Equals(existingUsername, username, StringComparison.OrdinalIgnoreCase)) return RegistrationResult.DuplicateUsername;
                 }
             }
             await using var insertCommand = connection.CreateCommand();
@@ -61,16 +63,9 @@ internal sealed class AuthenticationService
             return new AuthenticatedUser(DemoDataStore.DemoUser.UserId, DemoDataStore.DemoUser.FullName, DemoDataStore.DemoUser.Username, DemoDataStore.DemoUser.Email);
         }
 
-        try
-        {
-            await using var connection = new MySqlConnection(DatabaseSettings.ConnectionString);
-            await connection.OpenAsync(cancellationToken);
-            return await LoginFromDatabaseAsync(connection, emailOrUsername, password, cancellationToken);
-        }
-        catch (MySqlException)
-        {
-            return null;
-        }
+        await using var connection = new MySqlConnection(DatabaseSettings.ConnectionString);
+        await connection.OpenAsync(cancellationToken);
+        return await LoginFromDatabaseAsync(connection, emailOrUsername, password, cancellationToken);
     }
 
     private static async Task<AuthenticatedUser?> LoginFromDatabaseAsync(MySqlConnection connection, string emailOrUsername, string password, CancellationToken cancellationToken)

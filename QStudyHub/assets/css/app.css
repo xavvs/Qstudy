@@ -3,8 +3,28 @@
 	--qstudy-ink: #1d2a44;
 }
 
+html {
+	font-size: 16px;
+}
+
 body {
 	color: var(--qstudy-ink);
+	min-width: 0;
+}
+
+img,
+svg,
+video,
+canvas {
+	max-width: 100%;
+}
+
+main,
+.card,
+.card-body,
+.navbar,
+.hero-card {
+	min-width: 0;
 }
 
 .hero-card {
@@ -16,6 +36,10 @@ body {
 	border-radius: 1rem;
 }
 
+.card-body {
+	overflow-wrap: anywhere;
+}
+
 .btn-primary {
 	background-color: var(--qstudy-primary);
 	border-color: var(--qstudy-primary);
@@ -25,4 +49,116 @@ body {
 .btn-primary:focus {
 	background-color: #2748b4;
 	border-color: #2748b4;
+}
+
+.navbar .container {
+	flex-wrap: wrap;
+	gap: .5rem;
+}
+
+.table-responsive,
+pre,
+code {
+	max-width: 100%;
+	overflow-x: auto;
+}
+
+.list-group-item {
+	gap: .75rem;
+}
+
+.form-control,
+.form-select,
+.input-group,
+.btn {
+	max-width: 100%;
+}
+
+@media (max-width: 991.98px) {
+	main.container {
+		padding-left: 1rem;
+		padding-right: 1rem;
+	}
+
+	.hero-card {
+		padding: 2rem !important;
+	}
+}
+
+@media (max-width: 575.98px) {
+	html {
+		font-size: 15px;
+	}
+
+	main.container,
+	.navbar .container {
+		padding-left: .75rem;
+		padding-right: .75rem;
+	}
+
+	main.container {
+		padding-top: 1.25rem !important;
+	}
+
+	.navbar-brand {
+		max-width: 50%;
+		white-space: normal;
+	}
+
+	.navbar .text-white {
+		display: none;
+	}
+
+	.card-body,
+	.hero-card {
+		padding: 1.25rem !important;
+	}
+
+	.display-4,
+	.display-6 {
+		word-break: break-word;
+	}
+
+	.display-4 {
+		font-size: clamp(2.25rem, 12vw, 3rem);
+	}
+
+	.d-flex.justify-content-between.align-items-center {
+		align-items: flex-start !important;
+		gap: .75rem;
+	}
+
+	.d-flex.justify-content-between.align-items-center > .btn {
+		white-space: nowrap;
+	}
+
+	.list-group-item {
+		align-items: flex-start !important;
+		flex-direction: column;
+	}
+
+	.list-group-item .badge {
+		white-space: normal;
+		text-align: left;
+	}
+
+	.btn-lg {
+		width: 100%;
+	}
+
+	.index-actions,
+	.d-flex.gap-2 {
+		flex-wrap: wrap;
+	}
+}
+
+@media (max-width: 380px) {
+	html {
+		font-size: 14px;
+	}
+
+	.navbar .btn-sm {
+		padding-left: .45rem;
+		padding-right: .45rem;
+	}
 }
