@@ -31,6 +31,19 @@ public sealed class ScheduleRepository : RepositoryBase
     {
         await using var c=Connection();await c.OpenAsync(token);await using var cmd=c.CreateCommand();cmd.CommandText="SELECT schedule_id,user_id,title,schedule_type,subject,starts_at,ends_at,location FROM schedules WHERE user_id=@user AND starts_at >= @from AND starts_at < @to ORDER BY starts_at";Add(cmd,"@user",userId);Add(cmd,"@from",from);Add(cmd,"@to",to);var result=new List<ScheduleItem>();await using var r=await cmd.ExecuteReaderAsync(token);while(await r.ReadAsync(token))result.Add(new ScheduleItem(r.GetInt32(0),r.GetInt32(1),r.GetString(2),r.GetString(3),r.IsDBNull(4)?null:r.GetString(4),r.GetDateTime(5),r.GetDateTime(6),r.IsDBNull(7)?null:r.GetString(7)));return result;
     }
+
+    public async Task<int> SaveAsync(ScheduleItem item, CancellationToken token = default)
+    {
+        await using var c = Connection(); await c.OpenAsync(token); await using var cmd = c.CreateCommand();
+        cmd.CommandText = item.ScheduleId == 0 ? "INSERT INTO schedules(user_id,title,schedule_type,subject,starts_at,ends_at,location) VALUES(@user,@title,@type,@subject,@starts,@ends,@location); SELECT LAST_INSERT_ID();" : "UPDATE schedules SET title=@title,schedule_type=@type,subject=@subject,starts_at=@starts,ends_at=@ends,location=@location WHERE schedule_id=@id AND user_id=@user; SELECT @id;";
+        Add(cmd, "@id", item.ScheduleId); Add(cmd, "@user", item.UserId); Add(cmd, "@title", item.Title); Add(cmd, "@type", item.ScheduleType); Add(cmd, "@subject", item.Subject); Add(cmd, "@starts", item.StartsAt); Add(cmd, "@ends", item.EndsAt); Add(cmd, "@location", item.Location);
+        return Convert.ToInt32(await cmd.ExecuteScalarAsync(token));
+    }
+
+    public async Task DeleteAsync(int userId, int id, CancellationToken token = default)
+    {
+        await using var c = Connection(); await c.OpenAsync(token); await using var cmd = c.CreateCommand(); cmd.CommandText = "DELETE FROM schedules WHERE schedule_id=@id AND user_id=@user"; Add(cmd, "@id", id); Add(cmd, "@user", userId); await cmd.ExecuteNonQueryAsync(token);
+    }
 }
 
 public sealed class NotificationRepository : RepositoryBase

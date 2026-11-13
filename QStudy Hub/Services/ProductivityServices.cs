@@ -11,32 +11,27 @@ public sealed class NoteService
     public NoteService(NoteRepository? repository = null) => this.repository = repository ?? new NoteRepository();
     public async Task<IReadOnlyList<Note>> SearchAsync(int userId, string? query = null, string? subject = null, CancellationToken token = default)
     {
-        try { return await repository.ListAsync(userId, query, subject, token); }
-        catch (MySqlException) { return DemoDataStore.ListNotes(userId, query, subject); }
+        return await repository.ListAsync(userId, query, subject, token);
     }
 
     public async Task<int> AutoSaveAsync(Note note, CancellationToken token = default)
     {
-        try { return await repository.SaveAsync(note, token); }
-        catch (MySqlException) { return DemoDataStore.SaveNote(note); }
+        return await repository.SaveAsync(note, token);
     }
 
     public async Task DeleteAsync(int userId, int noteId, CancellationToken token = default)
     {
-        try { await repository.DeleteAsync(userId, noteId, token); }
-        catch (MySqlException) { DemoDataStore.DeleteNote(userId, noteId); }
+        await repository.DeleteAsync(userId, noteId, token);
     }
 
     public async Task TogglePinAsync(int userId, int noteId, bool value, CancellationToken token = default)
     {
-        try { await repository.TogglePinAsync(userId, noteId, value, token); }
-        catch (MySqlException) { DemoDataStore.SetNotePin(userId, noteId, value); }
+        await repository.TogglePinAsync(userId, noteId, value, token);
     }
 
     public async Task ToggleFavoriteAsync(int userId, int noteId, bool value, CancellationToken token = default)
     {
-        try { await repository.ToggleFavoriteAsync(userId, noteId, value, token); }
-        catch (MySqlException) { DemoDataStore.SetNoteFavorite(userId, noteId, value); }
+        await repository.ToggleFavoriteAsync(userId, noteId, value, token);
     }
 }
 
@@ -49,7 +44,12 @@ public sealed class ReviewerService
     public async Task<int> UploadAsync(int userId, string title, string subject, string? category, string sourcePath, CancellationToken token = default)
     {
         var file = await storage.SaveReviewerAsync(sourcePath, token);
-        try { return await repository.AddAsync(userId, InputValidator.Required(title, "Title", 180), InputValidator.Required(subject, "Subject", 120), category, file.FileName, file.RelativePath, token); }
+        try
+        {
+            var reviewerId = await repository.AddAsync(userId, InputValidator.Required(title, "Title", 180), InputValidator.Required(subject, "Subject", 120), category, file.FileName, file.RelativePath, token);
+            DemoDataStore.SaveReviewer(new Reviewer(reviewerId, userId, title, subject, category, file.FileName, file.RelativePath, DateTime.UtcNow));
+            return reviewerId;
+        }
         catch { storage.Delete(file.RelativePath); throw; }
     }
 }

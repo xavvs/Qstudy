@@ -101,6 +101,21 @@ public partial class NotesForm : Form
     }
 
     private void notesListBox_SelectedIndexChanged(object? sender, EventArgs e) { if (notesListBox.SelectedItem is NoteListItem item) SelectNote(item.Note.NoteId); }
+    private void notesListBox_DrawItem(object? sender, DrawItemEventArgs e)
+    {
+        if (e.Index < 0 || e.Index >= notesListBox.Items.Count || notesListBox.Items[e.Index] is not NoteListItem item) return;
+        e.DrawBackground();
+        var selected = (e.State & DrawItemState.Selected) != 0;
+        using var titleBrush = new SolidBrush(selected ? SystemColors.HighlightText : SystemColors.ControlText);
+        using var mutedBrush = new SolidBrush(selected ? Color.FromArgb(225, 235, 255) : Color.DimGray);
+        using var titleFont = new Font(e.Font, FontStyle.Bold);
+        var note = item.Note;
+        e.Graphics.DrawString($"{(note.IsPinned ? "★ " : string.Empty)}{note.Title}", titleFont, titleBrush, e.Bounds.Left + 8, e.Bounds.Top + 8);
+        e.Graphics.DrawString($"{note.Subject}  ·  {note.UpdatedAt.ToLocalTime():MMM d, yyyy}", e.Font, mutedBrush, e.Bounds.Left + 8, e.Bounds.Top + 30);
+        e.Graphics.DrawString(Preview(note.Content, 48), e.Font, mutedBrush, e.Bounds.Left + 8, e.Bounds.Top + 51);
+        e.DrawFocusRectangle();
+    }
+    private static string Preview(string? content, int length) { var value = string.Join(" ", (content ?? string.Empty).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)); return value.Length <= length ? value : value[..length].TrimEnd() + "…"; }
     private async void searchTextBox_TextChanged(object? sender, EventArgs e) { if (!loading) try { await ReloadAsync(); } catch (Exception exception) { ShowError(exception); } }
     private async void subjectComboBox_SelectedIndexChanged(object? sender, EventArgs e) { if (!loading) try { await ReloadAsync(); } catch (Exception exception) { ShowError(exception); } }
     private void editorField_TextChanged(object? sender, EventArgs e) { if (loading) return; dirty = true; autosaveTimer.Stop(); autosaveTimer.Start(); statusLabel.Text = "Unsaved changes"; }

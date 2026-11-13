@@ -1,0 +1,8 @@
+{
+  "profiles": {
+    "QStudy Hub": {
+      "commandName": "Project",
+      "nativeDebugging": false
+    }
+  }
+}

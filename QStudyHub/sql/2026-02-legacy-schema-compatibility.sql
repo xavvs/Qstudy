@@ -1,0 +1,82 @@
+-- QStudy Hub compatibility migration for databases created from older schemas.
+-- Run against the qstudyhub database. Safe to run repeatedly.
+
+SET @db_name = DATABASE();
+
+CREATE TABLE IF NOT EXISTS courses (
+	course_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+	user_id INT UNSIGNED NOT NULL,
+	name VARCHAR(180) NOT NULL,
+	instructor VARCHAR(180) NULL,
+	room VARCHAR(120) NULL,
+	schedule_text VARCHAR(255) NULL,
+	color VARCHAR(20) NOT NULL DEFAULT '#2563EB',
+	PRIMARY KEY (course_id),
+	KEY idx_courses_user_name (user_id)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS flashcards (
+	flashcard_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+	user_id INT UNSIGNED NOT NULL,
+	note_id INT UNSIGNED NULL,
+	question TEXT NOT NULL,
+	answer TEXT NOT NULL,
+	subject VARCHAR(120) NOT NULL,
+	created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+	last_reviewed_at DATETIME NULL,
+	PRIMARY KEY (flashcard_id),
+	KEY idx_flashcards_user_subject (user_id, subject)
+) ENGINE=InnoDB;
+
+SET @sql = (SELECT IF(EXISTS (SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA=@db_name AND TABLE_NAME='users' AND COLUMN_NAME='remember_token_hash'), 'SELECT 1', 'ALTER TABLE users ADD COLUMN remember_token_hash VARCHAR(128) NULL'));
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @sql = (SELECT IF(EXISTS (SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA=@db_name AND TABLE_NAME='users' AND COLUMN_NAME='password_reset_token_hash'), 'SELECT 1', 'ALTER TABLE users ADD COLUMN password_reset_token_hash VARCHAR(128) NULL'));
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @sql = (SELECT IF(EXISTS (SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA=@db_name AND TABLE_NAME='users' AND COLUMN_NAME='password_reset_expires_at'), 'SELECT 1', 'ALTER TABLE users ADD COLUMN password_reset_expires_at DATETIME NULL'));
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+CREATE TABLE IF NOT EXISTS study_sessions (
+	 session_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+	 user_id INT UNSIGNED NOT NULL,
+	 started_at DATETIME NOT NULL,
+	 ended_at DATETIME NULL,
+	 minutes INT UNSIGNED NOT NULL DEFAULT 0,
+	 PRIMARY KEY (session_id),
+	 KEY idx_sessions_user_started (user_id, started_at)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS activity_logs (
+	 activity_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+	 user_id INT UNSIGNED NOT NULL,
+	 activity_type VARCHAR(80) NOT NULL,
+	 entity_type VARCHAR(80) NULL,
+	 entity_id INT UNSIGNED NULL,
+	 description VARCHAR(500) NULL,
+	 created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+	 PRIMARY KEY (activity_id),
+	 KEY idx_activity_user_created (user_id, created_at)
+) ENGINE=InnoDB;
+
+SET @sql = (SELECT IF(EXISTS (SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA=@db_name AND TABLE_NAME='notes' AND COLUMN_NAME='is_pinned'), 'SELECT 1', 'ALTER TABLE notes ADD COLUMN is_pinned TINYINT(1) NOT NULL DEFAULT 0'));
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @sql = (SELECT IF(EXISTS (SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA=@db_name AND TABLE_NAME='notes' AND COLUMN_NAME='is_favorite'), 'SELECT 1', 'ALTER TABLE notes ADD COLUMN is_favorite TINYINT(1) NOT NULL DEFAULT 0'));
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @sql = (SELECT IF(EXISTS (SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA=@db_name AND TABLE_NAME='notes' AND COLUMN_NAME='is_completed'), 'SELECT 1', 'ALTER TABLE notes ADD COLUMN is_completed TINYINT(1) NOT NULL DEFAULT 0'));
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @sql = (SELECT IF(EXISTS (SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA=@db_name AND TABLE_NAME='study_planner' AND COLUMN_NAME='priority'), 'SELECT 1', 'ALTER TABLE study_planner ADD COLUMN priority ENUM(\'Low\',\'Medium\',\'High\') NOT NULL DEFAULT \'Medium\''));
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @sql = (SELECT IF(EXISTS (SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA=@db_name AND TABLE_NAME='study_planner' AND COLUMN_NAME='completed_at'), 'SELECT 1', 'ALTER TABLE study_planner ADD COLUMN completed_at DATETIME NULL'));
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @sql = (SELECT IF(EXISTS (SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA=@db_name AND TABLE_NAME='assignments' AND COLUMN_NAME='completed_at'), 'SELECT 1', 'ALTER TABLE assignments ADD COLUMN completed_at DATETIME NULL'));
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @sql = (SELECT IF(EXISTS (SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA=@db_name AND TABLE_NAME='reviewers' AND COLUMN_NAME='is_read'), 'SELECT 1', 'ALTER TABLE reviewers ADD COLUMN is_read TINYINT(1) NOT NULL DEFAULT 0'));
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @sql = (SELECT IF(EXISTS (SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA=@db_name AND TABLE_NAME='reviewers' AND COLUMN_NAME='read_at'), 'SELECT 1', 'ALTER TABLE reviewers ADD COLUMN read_at DATETIME NULL'));
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+UPDATE study_planner SET completed_at=COALESCE(completed_at,CURRENT_TIMESTAMP) WHERE status='Completed';
+UPDATE assignments SET completed_at=COALESCE(completed_at,CURRENT_TIMESTAMP) WHERE status='Completed';
+UPDATE reviewers SET read_at=COALESCE(read_at,CURRENT_TIMESTAMP) WHERE is_read=1;
