@@ -1,133 +1,162 @@
-﻿using System;
-using System.Collections.Generic;
-using System.ComponentModel;
-using System.Data;
-using System.Drawing;
-using System.Text;
-using System.Windows.Forms;
-using System.Xml.Serialization;
-using QStudy_Hub.User_Controls;
-using System.Runtime.InteropServices;
+using System.Drawing.Drawing2D;
+using QStudy_Hub.Models;
+using QStudy_Hub.Utilities;
 
+namespace QStudy_Hub;
 
-namespace QStudy_Hub
+public partial class Dashboard : Form
 {
-    public partial class Dashboard : Form
+    private static readonly Color Navy = Color.FromArgb(27, 42, 74);
+    private static readonly Color Blue = Color.FromArgb(37, 99, 235);
+    private static readonly Color LightCanvas = Color.FromArgb(244, 247, 254);
+    private static readonly Color TextColor = Color.FromArgb(27, 44, 78);
+    private static readonly Color Muted = Color.FromArgb(100, 116, 139);
+    private readonly Panel contentHost = new();
+    private readonly TextBox searchBox = new();
+    private readonly List<Button> navButtons = new();
+    private readonly Button notificationButton = new();
+    private readonly Label accountLabel = new();
+    private Panel? sidebar;
+    private Panel? drawerShade;
+    private Button? themeButton;
+    private bool darkMode;
+    private string section = "Dashboard";
+    private int UserId => SessionManager.CurrentUser?.UserId ?? DemoDataStore.DemoUser.UserId;
+    private UserProfile User => SessionManager.CurrentUser ?? DemoDataStore.DemoUser;
+    private Color Canvas => darkMode ? Color.FromArgb(15, 23, 42) : LightCanvas;
+    private Color Surface => darkMode ? Color.FromArgb(30, 41, 59) : Color.White;
+    private Color Foreground => darkMode ? Color.FromArgb(241, 245, 249) : TextColor;
+    private Color Soft => darkMode ? Color.FromArgb(51, 65, 85) : Color.FromArgb(239, 244, 253);
+
+    public Dashboard() : this(DemoDataStore.DemoUser.Username) { }
+    public Dashboard(string username)
     {
-        //In case of rounded corners for the form
-        [DllImport("Gdi32.dll", EntryPoint = "CreateRoundRectRgn")]
-        private static extern IntPtr CreateRoundRectRgn
-        (
-         int nLeftRect, int nTopRect, int nRightRect, int nBottomRect,
-         int nWidthEllipse, int nHeightEllipse
-        );
+        InitializeComponent(); darkMode = DemoDataStore.IsDarkMode; KeyPreview = true; KeyDown += DashboardKeyDown; BuildShell(); ShowSection("Dashboard");
+    }
 
-        bool sidebarExpand;
+    private void BuildShell()
+    {
+        Text = "QStudy Hub"; BackColor = Canvas; MinimumSize = new Size(860, 600); WindowState = FormWindowState.Maximized; FormBorderStyle = FormBorderStyle.None; Controls.Clear();
+        sidebar = CreateSidebar(); Controls.Add(sidebar);
+        var main = new Panel { Dock = DockStyle.Fill, BackColor = Canvas, Padding = new Padding(20, 12, 24, 18) };
+        main.Controls.Add(contentHost); main.Controls.Add(CreateHeader()); contentHost.Dock = DockStyle.Fill; contentHost.Top = 58; contentHost.Padding = new Padding(0, 10, 0, 0); contentHost.AutoScroll = true; Controls.Add(main); main.BringToFront(); Resize += (_, _) => Responsive(); Responsive();
+    }
 
-        NavigationControl navigationControl;
-        public Dashboard(string username)
+    private Panel CreateSidebar()
+    {
+        var panel = new Panel { Dock = DockStyle.Left, Width = 190, BackColor = Navy, Padding = new Padding(15, 20, 15, 15) };
+        var flow = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false };
+        flow.Controls.Add(new Label { Text = "▣", ForeColor = Color.White, Font = new Font("Segoe UI", 32, FontStyle.Bold), TextAlign = ContentAlignment.MiddleCenter, Width = 160, Height = 50 });
+        flow.Controls.Add(new Label { Text = "QStudy Hub", ForeColor = Color.White, Font = new Font("Segoe UI", 15, FontStyle.Bold), TextAlign = ContentAlignment.MiddleCenter, Width = 160, Height = 36 });
+        flow.Controls.Add(new Label { Text = "", Height = 12, Width = 160 });
+        foreach (var item in new[] { ("⌂   Dashboard", "Dashboard"), ("▤   Notes", "Notes"), ("▦   Schedules", "Schedules"), ("☑   Study Planner", "Study Planner"), ("▣   Assignments", "Assignments"), ("▰   Reviewers", "Reviewers"), ("", ""), ("●   Profile", "Profile"), ("⚙   Settings", "Settings"), ("⇥   Logout", "Logout") })
         {
-            InitializeComponent();
-            lblname.Text = username;
-
-            InitializeNavigationControl();
+            if (item.Item2.Length == 0) { flow.Controls.Add(new Label { Text = "", Height = 10, Width = 160 }); continue; }
+            var button = new Button { Text = item.Item1, Tag = item.Item2, Width = 160, Height = 42, FlatStyle = FlatStyle.Flat, BackColor = Color.Transparent, ForeColor = Color.White, Font = new Font("Segoe UI", 9), TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(12, 0, 0, 0), Margin = new Padding(0, 2, 0, 2), Cursor = Cursors.Hand };
+            button.FlatAppearance.BorderSize = 0; button.Click += (_, _) => { if (item.Item2 == "Logout") Logout(); else { ShowSection(item.Item2); if (ClientSize.Width < 1024) ToggleDrawer(false); } }; navButtons.Add(button); flow.Controls.Add(button);
         }
+        panel.Controls.Add(flow); panel.Controls.Add(new Label { Text = "Organize. Study.\nSucceed.", ForeColor = Color.FromArgb(210, 220, 241), Font = new Font("Segoe UI", 9, FontStyle.Italic), Dock = DockStyle.Bottom, Height = 65, TextAlign = ContentAlignment.MiddleCenter }); return panel;
+    }
 
-        private void InitializeNavigationControl()
-        {
-            pnlmain.Controls.Clear();
-            UC_Home control = new UC_Home(); // Using the user control for home page
-            control.Dock = DockStyle.Fill;
-            pnlmain.Controls.Add(control);
+    private Control CreateHeader()
+    {
+        var header = new Panel { Dock = DockStyle.Top, Height = 52 };
+        searchBox.PlaceholderText = "⌕  Search anything...  (Ctrl K)"; searchBox.Font = new Font("Segoe UI", 10); searchBox.Location = new Point(0, 7); searchBox.Size = new Size(410, 36); searchBox.TextChanged += SearchChanged; header.Controls.Add(searchBox);
+        var drawer = ActionButton("☰", () => ToggleDrawer(true)); drawer.Tag = "drawer"; drawer.Size = new Size(44, 36); drawer.Location = new Point(420, 7); drawer.Visible = false; header.Controls.Add(drawer);
+        themeButton = ActionButton(darkMode ? "☀" : "☾", ToggleTheme); themeButton.Size = new Size(44, 36); themeButton.Anchor = AnchorStyles.Top | AnchorStyles.Right; header.Controls.Add(themeButton);
+        notificationButton.Text = "♟  " + DemoDataStore.UnreadNotificationCount; notificationButton.FlatStyle = FlatStyle.Flat; notificationButton.FlatAppearance.BorderSize = 0; notificationButton.BackColor = Color.Transparent; notificationButton.ForeColor = Foreground; notificationButton.Size = new Size(78, 36); notificationButton.Anchor = AnchorStyles.Top | AnchorStyles.Right; notificationButton.Click += (_, _) => Notifications(notificationButton); header.Controls.Add(notificationButton);
+        accountLabel.Text = $"●  {User.FullName}  ⌄"; accountLabel.Font = new Font("Segoe UI", 9, FontStyle.Bold); accountLabel.ForeColor = Foreground; accountLabel.TextAlign = ContentAlignment.MiddleCenter; accountLabel.Size = new Size(205, 36); accountLabel.Anchor = AnchorStyles.Top | AnchorStyles.Right; accountLabel.Click += (_, _) => ProfileMenu(accountLabel); header.Controls.Add(accountLabel);
+        header.Resize += (_, _) => { themeButton.Left = header.Width - 340; notificationButton.Left = header.Width - 285; accountLabel.Left = header.Width - 210; }; return header;
+    }
 
-        }
+    private Button ActionButton(string text, Action action, bool primary = false)
+    {
+        var button = new Button { Text = text, AutoSize = true, MinimumSize = new Size(44, 36), Height = 36, BackColor = primary ? Blue : Soft, ForeColor = primary ? Color.White : Foreground, FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand, Margin = new Padding(4), Font = new Font("Segoe UI", 9) };
+        button.FlatAppearance.BorderSize = 0; button.MouseEnter += (_, _) => button.BackColor = primary ? Color.FromArgb(29, 78, 216) : darkMode ? Color.FromArgb(71, 85, 105) : Color.FromArgb(219, 234, 254); button.MouseLeave += (_, _) => button.BackColor = primary ? Blue : Soft; button.Click += (_, _) => action(); return button;
+    }
 
-        private void loadView(UserControl uc) // Method to load the user control into the main panel
-        {
-            pnlmain.Controls.Clear();
-            uc.Dock = DockStyle.Fill;
-            pnlmain.Controls.Add(uc);
-            uc.BringToFront();
-        }
+    private void Responsive()
+    {
+        var compact = ClientSize.Width < 1024; if (sidebar is not null) sidebar.Visible = !compact || drawerShade?.Visible == true; var drawer = FindTag(this, "drawer"); if (drawer is not null) drawer.Visible = compact;
+        if (compact && drawerShade is null) { drawerShade = new Panel { Dock = DockStyle.Fill, BackColor = Color.FromArgb(110, 0, 0, 0), Visible = false }; drawerShade.Click += (_, _) => ToggleDrawer(false); Controls.Add(drawerShade); drawerShade.BringToFront(); }
+    }
+    private void ToggleDrawer(bool open) { if (ClientSize.Width >= 1024 || sidebar is null) return; if (drawerShade is null) Responsive(); if (drawerShade is null) return; drawerShade.Visible = open; sidebar.Visible = open; if (open) { drawerShade.BringToFront(); sidebar.BringToFront(); } }
+    private static Control? FindTag(Control parent, string tag) { foreach (Control child in parent.Controls) { if (Equals(child.Tag?.ToString(), tag)) return child; var found = FindTag(child, tag); if (found is not null) return found; } return null; }
+    private void DashboardKeyDown(object? sender, KeyEventArgs e) { if (e.KeyCode == Keys.Escape) { if (drawerShade?.Visible == true) ToggleDrawer(false); else Close(); } else if ((e.Control && e.KeyCode == Keys.K) || (e.KeyCode == Keys.Oem2 && ActiveControl is not TextBox)) { e.SuppressKeyPress = true; searchBox.Focus(); searchBox.SelectAll(); } }
 
+    private void ShowSection(string name)
+    {
+        section = name; foreach (var button in navButtons) button.BackColor = Equals(button.Tag, name) ? Blue : Color.Transparent; contentHost.Controls.Clear(); var view = name switch { "Dashboard" => DashboardView(), "Notes" => NotesView(), "Schedules" => ScheduleView(), "Study Planner" => PlannerView(), "Assignments" => AssignmentView(), "Reviewers" => ReviewerView(), "Profile" => ProfileView(), "Settings" => SettingsView(), _ => DashboardView() }; view.Dock = DockStyle.Fill; contentHost.Controls.Add(view);
+    }
+    private Panel Page(string title) { var page = new Panel { BackColor = Canvas, AutoScroll = true, Padding = new Padding(0, 0, 12, 12) }; page.Controls.Add(new Label { Text = title, Dock = DockStyle.Top, Height = 44, ForeColor = Foreground, Font = new Font("Segoe UI", 19, FontStyle.Bold) }); return page; }
+    private Panel Card(string title)
+    {
+        var card = new Panel { BackColor = Surface, Padding = new Padding(18, 52, 18, 18), Margin = new Padding(0, 0, 18, 18) };
+        card.Paint += (_, e) => { using var path = RoundPath(card.ClientRectangle, 16); using var fill = new SolidBrush(Surface); using var pen = new Pen(darkMode ? Color.FromArgb(71, 85, 105) : Color.FromArgb(226, 232, 240)); e.Graphics.SmoothingMode = SmoothingMode.AntiAlias; e.Graphics.FillPath(fill, path); e.Graphics.DrawPath(pen, path); };
+        card.Controls.Add(new Label { Text = title, AutoSize = false, Location = new Point(18, 16), Size = new Size(420, 28), ForeColor = Foreground, Font = new Font("Segoe UI", 10, FontStyle.Bold), BackColor = Color.Transparent });
+        return card;
+    }
+    private static GraphicsPath RoundPath(Rectangle r, int radius) { var p = new GraphicsPath(); var d = radius * 2; p.AddArc(r.X, r.Y, d, d, 180, 90); p.AddArc(r.Right - d, r.Y, d, d, 270, 90); p.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90); p.AddArc(r.X, r.Bottom - d, d, d, 90, 90); p.CloseFigure(); return p; }
 
-        private void Dashboard_Load(object sender, EventArgs e)
-        {
+    private Control DashboardView()
+    {
+        var page = Page("Dashboard"); var flow = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true, Padding = new Padding(0, 8, 8, 12) }; var snapshot = DemoDataStore.Snapshot; var summary = snapshot.Summary;
+        var hero = new Panel { Height = 105, BackColor = Blue, Padding = new Padding(22, 14, 22, 12), Margin = new Padding(0, 0, 0, 16) }; hero.Controls.Add(new Label { Text = $"{Greeting()}, {User.Username}!", ForeColor = Color.White, BackColor = Color.Transparent, Font = new Font("Segoe UI", 21, FontStyle.Bold), Dock = DockStyle.Top, Height = 42 }); hero.Controls.Add(new Label { Text = "Keep going! You're doing great this semester. 💪", ForeColor = Color.White, BackColor = Color.Transparent, Font = new Font("Segoe UI", 10.5f), Dock = DockStyle.Top, Height = 26 }); flow.Controls.Add(hero);
+        var metrics = new TableLayoutPanel { Height = 100, ColumnCount = 4, Margin = new Padding(0, 0, 0, 16) }; for (var i = 0; i < 4; i++) metrics.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25)); Metric(metrics, 0, "✓", "Assignments Completed", $"{summary.CompletedAssignments} / {summary.TotalAssignments}"); Metric(metrics, 1, "◎", "Study Goals Finished", $"{summary.TasksCompleted} / 20"); Metric(metrics, 2, "▣", "Review Materials Read", $"{DemoDataStore.ListReviewers().Count(x => x.IsRead) + 5} / 10"); Metric(metrics, 3, "↗", "Weekly Productivity", $"{summary.ProductivityScore:0}%"); flow.Controls.Add(metrics);
+        var grid = new TableLayoutPanel { Height = 320, ColumnCount = 3, Margin = new Padding(0, 0, 0, 16) }; for (var i = 0; i < 3; i++) grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.33f)); var scheduleCard = ScheduleCard(); var plannerCard = PlannerCard(); var progressCard = ProgressCard(); scheduleCard.Dock = DockStyle.Fill; plannerCard.Dock = DockStyle.Fill; progressCard.Dock = DockStyle.Fill; grid.Controls.Add(scheduleCard, 0, 0); grid.Controls.Add(plannerCard, 1, 0); grid.Controls.Add(progressCard, 2, 0); flow.Controls.Add(grid);
+        var bottom = new TableLayoutPanel { Height = 220, ColumnCount = 3 }; for (var i = 0; i < 3; i++) bottom.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.33f)); var notesCard = NotesCard(); var assignmentsCard = AssignmentsCard(); var quickActions = QuickActions(); notesCard.Dock = DockStyle.Fill; assignmentsCard.Dock = DockStyle.Fill; quickActions.Dock = DockStyle.Fill; bottom.Controls.Add(notesCard, 0, 0); bottom.Controls.Add(assignmentsCard, 1, 0); bottom.Controls.Add(quickActions, 2, 0); flow.Controls.Add(bottom);
+        void ResizeDashboardRows() { var width = Math.Max(700, page.ClientSize.Width - 35); hero.Width = width; metrics.Width = width; grid.Width = width; bottom.Width = width; }
+        page.Resize += (_, _) => ResizeDashboardRows(); page.Controls.Add(flow); ResizeDashboardRows(); return page;
+    }
+    private void Metric(TableLayoutPanel parent, int column, string icon, string title, string value) { var card = Card(title); card.Width = 250; card.Height = 88; card.Controls.Add(new Label { Text = $"{icon}  {value}", ForeColor = Foreground, Font = new Font("Segoe UI", 14, FontStyle.Bold), Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter }); parent.Controls.Add(card, column, 0); }
+    private Panel ScheduleCard() { var card = Card("▦  Upcoming Schedule"); var list = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true }; foreach (var item in DemoDataStore.ListSchedules().Take(3)) { var value = item; var row = ActionButton($"{item.StartsAt:ddd, MMM d}  •  {item.Title}\n{item.StartsAt:h:mm tt} – {item.EndsAt:h:mm tt}", () => EditSchedule(value)); row.Width = 280; list.Controls.Add(row); } var view = ActionButton("View All →", () => ShowSection("Schedules")); view.Dock = DockStyle.Bottom; card.Controls.Add(list); card.Controls.Add(view); return card; }
+    private Panel PlannerCard() { var card = Card("☑  My Study Planner"); var list = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true }; foreach (var item in DemoDataStore.ListTasks().Take(4)) { var task = item; var check = new CheckBox { Text = task.TaskName, Checked = task.Status == "Completed", AutoSize = true, Height = 34, MinimumSize = new Size(44, 34), ForeColor = Foreground }; check.CheckedChanged += (_, _) => { DemoDataStore.SetTaskCompleted(task.PlannerId, check.Checked); Toast("Study goal updated"); }; list.Controls.Add(check); } var quick = new TextBox { PlaceholderText = "+ Add quick task...", Width = 250, Height = 32 }; quick.KeyDown += (_, e) => { if (e.KeyCode == Keys.Enter && !string.IsNullOrWhiteSpace(quick.Text)) { DemoDataStore.SaveTask(new PlannerTask(0, UserId, quick.Text.Trim(), null, DateTime.Today.AddDays(3), "Medium", "Pending", DateTime.UtcNow)); quick.Clear(); Toast("Task added"); ShowSection("Dashboard"); } }; list.Controls.Add(quick); var view = ActionButton("View All →", () => ShowSection("Study Planner")); view.Dock = DockStyle.Bottom; card.Controls.Add(list); card.Controls.Add(view); return card; }
+    private Panel ProgressCard() { var card = Card("▥  Progress Overview"); var list = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false }; var s = DemoDataStore.Snapshot.Summary; Progress(list, "Assignments", s.TotalAssignments == 0 ? 0 : s.CompletedAssignments * 100 / s.TotalAssignments); Progress(list, "Study Goals", (int)s.WeeklyProgress); Progress(list, "Notes Completion", Math.Min(100, s.TotalNotes * 10)); Progress(list, "Weekly Productivity", (int)s.ProductivityScore); card.Controls.Add(list); return card; }
+    private void Progress(Control parent, string title, int value) { parent.Controls.Add(new Label { Text = $"{title}   {value}%", ForeColor = Foreground, Width = 270, Height = 22 }); parent.Controls.Add(new ProgressBar { Value = Math.Clamp(value, 0, 100), Maximum = 100, Width = 270, Height = 10, Style = ProgressBarStyle.Continuous }); }
+    private Panel NotesCard() { var card = Card("▤  Recent Notes"); var list = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false }; foreach (var item in DemoDataStore.Snapshot.RecentNotes) { var note = item; list.Controls.Add(ActionButton($"{note.Title} · {note.Subject}", () => EditNote(note))); } var view = ActionButton("View All →", () => ShowSection("Notes")); view.Dock = DockStyle.Bottom; card.Controls.Add(list); card.Controls.Add(view); return card; }
+    private Panel AssignmentsCard() { var card = Card("▣  Latest Assignments"); var list = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false }; foreach (var item in DemoDataStore.Snapshot.LatestAssignments) { var assignment = item; var row = new FlowLayoutPanel { Width = 310, Height = 42 }; row.Controls.Add(ActionButton(assignment.Title, () => EditAssignment(assignment))); var status = ActionButton(assignment.Status, () => CycleStatus(assignment), true); new ToolTip().SetToolTip(status, "Click to update status"); row.Controls.Add(status); list.Controls.Add(row); } var view = ActionButton("View All →", () => ShowSection("Assignments")); view.Dock = DockStyle.Bottom; card.Controls.Add(list); card.Controls.Add(view); return card; }
+    private Panel QuickActions() { var card = Card("ϟ  Quick Actions"); var list = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false }; list.Controls.Add(ActionButton("▤  Create Note", () => EditNote(null), true)); list.Controls.Add(ActionButton("▦  Add Schedule", () => EditSchedule(null), true)); list.Controls.Add(ActionButton("☑  Add Task", () => EditTask(null), true)); list.Controls.Add(ActionButton("▰  Upload Reviewer", () => EditReviewer(null), true)); card.Controls.Add(list); return card; }
 
-        }
+    private Control NotesView()
+    {
+        var page = Page("Notes"); var bar = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 52 }; var search = new TextBox { PlaceholderText = "Search notes...", Width = 220 }; var filter = new ComboBox { Width = 130, DropDownStyle = ComboBoxStyle.DropDownList }; filter.Items.AddRange(new object[] { "All subjects", "Python", "Math", "Science" }); filter.SelectedIndex = 0; bar.Controls.Add(search); bar.Controls.Add(filter); bar.Controls.Add(ActionButton("+ New Note", () => EditNote(null), true)); page.Controls.Add(bar); var list = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true }; void Reload() { list.Controls.Clear(); var subject = filter.SelectedIndex == 0 ? null : filter.Text; var notes = DemoDataStore.ListNotes(UserId, search.Text, subject); if (notes.Count == 0) list.Controls.Add(Empty("No notes match this filter.", () => EditNote(null), "Create your first note")); foreach (var item in notes) { var note = item; var row = new FlowLayoutPanel { Width = 950, Height = 46, WrapContents = false }; row.Controls.Add(new Label { Text = $"{(note.IsPinned ? "★" : "○")}  {note.Title}  ·  {note.Subject}  ·  {note.UpdatedAt:MMM d}", ForeColor = Foreground, Width = 570, Padding = new Padding(4, 10, 0, 0) }); row.Controls.Add(ActionButton("View/Edit", () => EditNote(note))); row.Controls.Add(ActionButton("Duplicate", () => { DemoDataStore.SaveNote(note with { NoteId = 0, Title = note.Title + " (Copy)" }); Toast("Note duplicated"); Reload(); })); row.Controls.Add(ActionButton("Delete", () => DeleteNote(note, Reload))); list.Controls.Add(row); } } search.TextChanged += (_, _) => Reload(); filter.SelectedIndexChanged += (_, _) => Reload(); page.Controls.Add(list); Reload(); return page;
+    }
 
-        private void btncourse_Click(object sender, EventArgs e)
-        {
-            pnlmain.Controls.Clear();
-            UC_Courses control = new UC_Courses(); //Using the user control for courses page
-            control.Dock = DockStyle.Fill;
-            pnlmain.Controls.Add(control);
-        }
+    private Control ScheduleView() { var page = Page("Schedules"); page.Controls.Add(ActionButton("+ Add Schedule", () => EditSchedule(null), true)); var list = Rows(page); foreach (var item in DemoDataStore.ListSchedules()) { var value = item; AddRow(list, $"{item.StartsAt:ddd, MMM d}  •  {item.Title}  •  {item.StartsAt:h:mm tt} – {item.EndsAt:h:mm tt}  •  {item.Location}", () => EditSchedule(value), () => { if (Confirm("Delete this schedule?")) { DemoDataStore.DeleteSchedule(value.ScheduleId); Toast("Schedule deleted"); ShowSection("Schedules"); } }); } return page; }
+    private Control PlannerView() { var page = Page("Study Planner"); page.Controls.Add(ActionButton("+ Add Task", () => EditTask(null), true)); var list = Rows(page); var tasks = DemoDataStore.ListTasks(); if (tasks.Count == 0) list.Controls.Add(Empty("Your planner is clear.", () => EditTask(null), "Add a study task")); foreach (var item in tasks) { var value = item; var check = new CheckBox { Text = $"{item.TaskName}  ·  {item.Priority}  ·  Due {item.DueDate:MMM d}", Checked = item.Status == "Completed", Width = 630, Height = 40, ForeColor = Foreground }; check.CheckedChanged += (_, _) => { DemoDataStore.SetTaskCompleted(value.PlannerId, check.Checked); Toast("Task updated"); }; var row = new FlowLayoutPanel { Width = 950, Height = 48 }; row.Controls.Add(check); row.Controls.Add(ActionButton("Edit", () => EditTask(value))); row.Controls.Add(ActionButton("Delete", () => { if (Confirm("Delete this task?")) { DemoDataStore.DeleteTask(value.PlannerId); ShowSection("Study Planner"); } })); list.Controls.Add(row); } return page; }
+    private Control AssignmentView() { var page = Page("Assignments"); var bar = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 48 }; var filter = new ComboBox { Width = 140, DropDownStyle = ComboBoxStyle.DropDownList }; filter.Items.AddRange(new object[] { "All", "In Progress", "Pending", "Completed" }); filter.SelectedIndex = 0; bar.Controls.Add(filter); bar.Controls.Add(ActionButton("+ New Assignment", () => EditAssignment(null), true)); page.Controls.Add(bar); var list = Rows(page); void Reload() { list.Controls.Clear(); var items = DemoDataStore.ListAssignments().Where(x => filter.SelectedIndex == 0 || x.Status == filter.Text).ToArray(); if (items.Length == 0) list.Controls.Add(Empty("No assignments match this filter.", () => EditAssignment(null), "Create an assignment")); foreach (var item in items) { var value = item; var row = new FlowLayoutPanel { Width = 950, Height = 48 }; row.Controls.Add(new Label { Text = $"{item.Title}  ·  {item.Subject}  ·  Due {item.DueDate:MMM d}", Width = 560, ForeColor = Foreground, Padding = new Padding(4, 10, 0, 0) }); var status = new ComboBox { Width = 125, DropDownStyle = ComboBoxStyle.DropDownList }; status.Items.AddRange(new object[] { "In Progress", "Pending", "Completed" }); status.SelectedItem = item.Status; status.SelectedIndexChanged += (_, _) => { if (status.Focused) { DemoDataStore.SetAssignmentStatus(value.AssignmentId, status.Text); Toast("Assignment status updated"); } }; row.Controls.Add(status); row.Controls.Add(ActionButton("Edit", () => EditAssignment(value))); row.Controls.Add(ActionButton("Delete", () => { if (Confirm("Delete this assignment?")) { DemoDataStore.DeleteAssignment(value.AssignmentId); Reload(); } })); list.Controls.Add(row); } } filter.SelectedIndexChanged += (_, _) => Reload(); Reload(); return page; }
+    private Control ReviewerView() { var page = Page("Reviewers"); page.Controls.Add(ActionButton("+ Upload Reviewer", () => EditReviewer(null), true)); var list = Rows(page); foreach (var item in DemoDataStore.ListReviewers()) { var value = item; var row = new FlowLayoutPanel { Width = 950, Height = 48 }; row.Controls.Add(new Label { Text = $"{(item.IsRead ? "✓" : "○")}  {item.Title}  ·  {item.Subject}  ·  {item.Category}", Width = 520, ForeColor = Foreground, Padding = new Padding(4, 10, 0, 0) }); row.Controls.Add(ActionButton(item.IsRead ? "Mark unread" : "Mark as Read", () => { DemoDataStore.SetReviewerRead(value.ReviewerId, !value.IsRead); ShowSection("Reviewers"); })); row.Controls.Add(ActionButton("Preview", () => PreviewReviewer(value))); row.Controls.Add(ActionButton("Delete", () => { if (Confirm("Delete this reviewer?")) { DemoDataStore.DeleteReviewer(value.ReviewerId); ShowSection("Reviewers"); } })); list.Controls.Add(row); } if (list.Controls.Count == 0) list.Controls.Add(Empty("No study materials uploaded yet.", () => EditReviewer(null), "Upload your first reviewer")); return page; }
+    private static FlowLayoutPanel Rows(Control page) { var list = new FlowLayoutPanel { Top = 58, Left = 0, Width = 980, Height = 480, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true }; page.Controls.Add(list); return list; }
+    private void AddRow(Control list, string text, Action edit, Action delete) { var row = new FlowLayoutPanel { Width = 950, Height = 48 }; row.Controls.Add(new Label { Text = text, Width = 650, ForeColor = Foreground, Padding = new Padding(4, 10, 0, 0) }); row.Controls.Add(ActionButton("Edit", edit)); row.Controls.Add(ActionButton("Delete", delete)); list.Controls.Add(row); }
+    private Control Empty(string message, Action action, string actionText) { var panel = new Panel { Width = 700, Height = 120, BackColor = Surface, Padding = new Padding(20) }; panel.Controls.Add(new Label { Text = "✨  " + message, AutoSize = true, ForeColor = Foreground, Font = new Font("Segoe UI", 10), Location = new Point(20, 18) }); panel.Controls.Add(ActionButton(actionText, action, true)); panel.Controls[1].Location = new Point(20, 55); return panel; }
 
-        private void btncalendar_Click(object sender, EventArgs e)
-        {
-            pnlmain.Controls.Clear();
-            UC_Calendar control = new UC_Calendar();// Using the user control for calendar page
-            control.Dock = DockStyle.Fill;
-            pnlmain.Controls.Add(control);
-        }
+    private Control ProfileView() { var page = Page("Profile"); var card = Card("Student profile"); card.Width = 650; card.Height = 360; var flow = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false }; var name = Input(User.FullName); var email = Input(User.Email); var program = Input(User.Program); var bio = Input(User.Bio); var goals = Input(User.AcademicGoals); flow.Controls.AddRange(new Control[] { new Label { Text = "Name", ForeColor = Foreground }, name, new Label { Text = "Email", ForeColor = Foreground }, email, new Label { Text = "Course / Program", ForeColor = Foreground }, program, new Label { Text = "Bio", ForeColor = Foreground }, bio, new Label { Text = "Academic goals", ForeColor = Foreground }, goals, ActionButton("Save Profile", () => { var updated = User with { FullName = name.Text.Trim(), Username = name.Text.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? User.Username, Email = email.Text.Trim(), Program = program.Text.Trim(), Bio = bio.Text.Trim(), AcademicGoals = goals.Text.Trim() }; DemoDataStore.UpdateProfile(updated); SessionManager.Update(updated); RefreshHeader(); Toast("Profile updated"); }, true) }); card.Controls.Add(flow); page.Controls.Add(card); return page; }
+    private Control SettingsView() { var page = Page("Settings"); var card = Card("Preferences"); card.Width = 650; card.Height = 280; var flow = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false }; var theme = new CheckBox { Text = "Dark mode", Checked = darkMode, ForeColor = Foreground, AutoSize = true, Height = 40 }; theme.CheckedChanged += (_, _) => { if (theme.Focused && theme.Checked != darkMode) ToggleTheme(); }; flow.Controls.Add(theme); flow.Controls.Add(new CheckBox { Text = "Enable study reminders", Checked = true, ForeColor = Foreground, AutoSize = true, Height = 40 }); flow.Controls.Add(new CheckBox { Text = "Show completed tasks", Checked = true, ForeColor = Foreground, AutoSize = true, Height = 40 }); flow.Controls.Add(ActionButton("Reset Demo Data", () => { if (Confirm("Reset all demo data?")) { DemoDataStore.Reset(); SessionManager.Update(DemoDataStore.DemoUser); darkMode = false; RefreshHeader(); ShowSection("Dashboard"); Toast("Demo data reset"); } }, false)); card.Controls.Add(flow); page.Controls.Add(card); return page; }
+    private static TextBox Input(string value) => new() { Text = value, Width = 440, Height = 28 };
 
-        private void panel1_Paint(object sender, PaintEventArgs e)
-        {
+    private void EditNote(Note? note) { using var dialog = new Editor("Note", ("Title", note?.Title ?? ""), ("Subject", note?.Subject ?? "Python"), ("Content", note?.Content ?? "")); if (dialog.ShowDialog(this) != DialogResult.OK) return; DemoDataStore.SaveNote(new Note(note?.NoteId ?? 0, UserId, dialog.Values[0], dialog.Values[1], dialog.Values[2], note?.IsPinned ?? false, note?.IsFavorite ?? false, note?.CreatedAt ?? DateTime.UtcNow, DateTime.UtcNow)); Toast("Note saved"); ShowSection(section); }
+    private void EditSchedule(ScheduleItem? item) { using var dialog = new Editor("Schedule", ("Title", item?.Title ?? "Mathematics"), ("Subject", item?.Subject ?? "Math"), ("Location", item?.Location ?? "Room 101")); if (dialog.ShowDialog(this) != DialogResult.OK) return; var start = item?.StartsAt ?? DateTime.Today.AddDays(1).AddHours(8); DemoDataStore.SaveSchedule(new ScheduleItem(item?.ScheduleId ?? 0, UserId, dialog.Values[0], "Class", dialog.Values[1], start, start.AddHours(2), dialog.Values[2])); Toast("Schedule saved"); ShowSection(section); }
+    private void EditTask(PlannerTask? item) { using var dialog = new Editor("Study Task", ("Task", item?.TaskName ?? "New study task"), ("Priority", item?.Priority ?? "Medium"), ("Description", item?.Description ?? "")); if (dialog.ShowDialog(this) != DialogResult.OK) return; DemoDataStore.SaveTask(new PlannerTask(item?.PlannerId ?? 0, UserId, dialog.Values[0], dialog.Values[2], item?.DueDate ?? DateTime.Today.AddDays(3), dialog.Values[1], item?.Status ?? "Pending", item?.CreatedAt ?? DateTime.UtcNow)); Toast("Task saved"); ShowSection(section); }
+    private void EditAssignment(Assignment? item) { using var dialog = new Editor("Assignment", ("Title", item?.Title ?? "New assignment"), ("Subject", item?.Subject ?? "Mathematics"), ("Status", item?.Status ?? "Pending"), ("Description", item?.Description ?? "")); if (dialog.ShowDialog(this) != DialogResult.OK) return; DemoDataStore.SaveAssignment(new Assignment(item?.AssignmentId ?? 0, UserId, dialog.Values[1], dialog.Values[0], dialog.Values[3], item?.DueDate ?? DateTime.Today.AddDays(7), item?.Priority ?? "Medium", dialog.Values[2], item?.CreatedAt ?? DateTime.UtcNow)); Toast("Assignment saved"); ShowSection(section); }
+    private void EditReviewer(Reviewer? item) { using var dialog = new Editor("Reviewer", ("Title", item?.Title ?? "New study material"), ("Subject", item?.Subject ?? "Python"), ("Type", item?.Category ?? "PDF"), ("Notes / content", item?.Content ?? "")); if (dialog.ShowDialog(this) != DialogResult.OK) return; DemoDataStore.SaveReviewer(new Reviewer(item?.ReviewerId ?? 0, UserId, dialog.Values[0], dialog.Values[1], dialog.Values[2], dialog.Values[0] + ".pdf", "", item?.UploadedAt ?? DateTime.UtcNow, item?.IsRead ?? false, dialog.Values[3])); Toast("Reviewer saved"); ShowSection(section); }
+    private void PreviewReviewer(Reviewer item) { using var dialog = new Form { Text = item.Title, Width = 560, Height = 420, StartPosition = FormStartPosition.CenterParent, FormBorderStyle = FormBorderStyle.SizableToolWindow }; dialog.Controls.Add(new RichTextBox { Dock = DockStyle.Fill, ReadOnly = true, Text = item.Content, Font = new Font("Segoe UI", 11), Padding = new Padding(18) }); dialog.ShowDialog(this); DemoDataStore.SetReviewerRead(item.ReviewerId, true); }
+    private void DeleteNote(Note note, Action reload) { if (!Confirm("Delete this note?")) return; DemoDataStore.DeleteNote(UserId, note.NoteId); Toast("Note deleted"); reload(); }
+    private void CycleStatus(Assignment item) { var next = item.Status switch { "Pending" => "In Progress", "In Progress" => "Completed", _ => "Pending" }; DemoDataStore.SetAssignmentStatus(item.AssignmentId, next); Toast("Assignment status updated"); ShowSection("Dashboard"); }
+    private void ToggleTheme() { darkMode = !darkMode; DemoDataStore.SetDarkMode(darkMode); if (themeButton is not null) themeButton.Text = darkMode ? "☀" : "☾"; ShowSection(section); }
+    private void RefreshHeader() { notificationButton.Text = "♟  " + DemoDataStore.UnreadNotificationCount; accountLabel.Text = $"●  {User.FullName}  ⌄"; }
+    private string Greeting() => DateTime.Now.Hour < 12 ? "Good Morning" : DateTime.Now.Hour < 18 ? "Good Afternoon" : "Good Evening";
+    private void Toast(string text) { new ToolTip().Show(text, this, Width - 270, Height - 100, 2200); }
+    private bool Confirm(string text) => MessageBox.Show(text, "QStudy Hub", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes;
+    private void Logout() { if (!Confirm("Are you sure you want to log out?")) return; SessionManager.End(); Hide(); using var login = new Login(); login.ShowDialog(); Close(); }
 
-        }
+    private void SearchChanged(object? sender, EventArgs e) { var query = searchBox.Text.Trim(); if (query.Length < 2) return; var results = DemoDataStore.Search(query); var menu = new ContextMenuStrip(); if (results.Count == 0) menu.Items.Add("No results — try another search"); foreach (var group in results.GroupBy(x => x.Category)) { menu.Items.Add(new ToolStripLabel(group.Key)); foreach (var result in group) { var value = result; var item = new ToolStripMenuItem($"  {value.Title} · {value.Description}"); item.Click += (_, _) => { ShowSection(value.Category); searchBox.Clear(); }; menu.Items.Add(item); } } menu.Show(searchBox, new Point(0, searchBox.Height)); }
+    private void Notifications(Control owner) { var menu = new ContextMenuStrip(); var items = DemoDataStore.Notifications; if (items.Count == 0) menu.Items.Add("You're all caught up!"); foreach (var value in items.Take(6)) { var item = value; var entry = new ToolStripMenuItem((item.IsRead ? "  " : "● ") + item.Message); entry.Click += (_, _) => { DemoDataStore.MarkNotificationRead(item.NotificationId); RefreshHeader(); }; menu.Items.Add(entry); } if (DemoDataStore.UnreadNotificationCount > 0) { menu.Items.Add(new ToolStripSeparator()); var all = new ToolStripMenuItem("Mark all as read"); all.Click += (_, _) => { DemoDataStore.MarkAllNotificationsRead(); RefreshHeader(); }; menu.Items.Add(all); } menu.Show(owner, new Point(0, owner.Height)); }
+    private void ProfileMenu(Control owner) { var menu = new ContextMenuStrip(); var profile = new ToolStripMenuItem("My Profile"); profile.Click += (_, _) => ShowSection("Profile"); menu.Items.Add(profile); var settings = new ToolStripMenuItem("Settings"); settings.Click += (_, _) => ShowSection("Settings"); menu.Items.Add(settings); menu.Items.Add(new ToolStripSeparator()); var logout = new ToolStripMenuItem("Logout"); logout.Click += (_, _) => Logout(); menu.Items.Add(logout); menu.Show(owner, new Point(0, owner.Height)); }
 
-        private void btnExit_Click(object sender, EventArgs e)
-        {
-            this.Close();
-        }
-
-        private void lblname_Click(object sender, EventArgs e)
-        {
-
-        }
-
-        private void Dashboard_load(object sender, EventArgs e)
-        {
-            loadView(new User_Controls.UC_Home());
-        }
-
-        private void btnhome_Click(object sender, EventArgs e)
-        {
-            pnlmain.Controls.Clear();
-            UC_Home control = new UC_Home(); // Using the user control for home page
-            control.Dock = DockStyle.Fill;
-            pnlmain.Controls.Add(control);
-
-        }
-
-        private void sidebartimer_Tick(object sender, EventArgs e) // Animation of the sidebar when Menu is clicked
-        {
-            if (sidebarExpand)
-            {
-                pnlnav.Width -= 15; // Adjust speed of the sidebar animation
-
-                if (pnlnav.Width <= pnlnav.MinimumSize.Width)
-                {
-                    sidebarExpand = false;
-                    sidebartimer.Stop();
-                }
-            }
-            else
-            {
-                pnlnav.Width += 15; // Adjust speed of the sidebar animation
-
-                if (pnlnav.Width >= pnlnav.MaximumSize.Width)
-                {
-                    sidebarExpand = true;
-                    sidebartimer.Stop();
-                }
-            }
-        }
-
-        private void btnmenu_Click(object sender, EventArgs e) //Sidebar menu button
-        {
-            sidebartimer.Start();
-        }
+    private sealed class Editor : Form
+    {
+        private readonly List<TextBox> inputs = new(); public string[] Values => inputs.Select(x => x.Text.Trim()).ToArray();
+        public Editor(string title, params (string Label, string Value)[] fields)
+        { Text = title; Width = 480; Height = Math.Max(210, fields.Length * 70 + 90); StartPosition = FormStartPosition.CenterParent; FormBorderStyle = FormBorderStyle.FixedDialog; MaximizeBox = false; MinimizeBox = false; KeyPreview = true; var flow = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, Padding = new Padding(18) }; foreach (var field in fields) { flow.Controls.Add(new Label { Text = field.Label, AutoSize = true }); var input = new TextBox { Text = field.Value, Width = 420, Height = 28 }; inputs.Add(input); flow.Controls.Add(input); } var buttons = new FlowLayoutPanel { Width = 420, Height = 42, FlowDirection = FlowDirection.RightToLeft }; var save = new Button { Text = "Save", DialogResult = DialogResult.OK, Width = 90, Height = 36 }; var cancel = new Button { Text = "Cancel", DialogResult = DialogResult.Cancel, Width = 90, Height = 36 }; buttons.Controls.Add(save); buttons.Controls.Add(cancel); flow.Controls.Add(buttons); Controls.Add(flow); AcceptButton = save; CancelButton = cancel; Shown += (_, _) => { if (inputs.Count > 0) { inputs[0].Focus(); inputs[0].SelectAll(); } }; KeyDown += (_, e) => { if (e.KeyCode == Keys.Escape) DialogResult = DialogResult.Cancel; }; }
     }
 }
