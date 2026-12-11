@@ -47,7 +47,32 @@ namespace QStudy_Hub
             Controls.Add(rememberUserCheckBox);
             AuthenticationUi.StyleInput(txtusername, panel4);
             AuthenticationUi.StyleInput(txtpass, panel3);
+            MinimumSize = new Size(359, 444);
+            Resize += (_, _) => LayoutLogin();
+            LayoutLogin();
             Load += Login_Load;
+        }
+
+        private void LayoutLogin()
+        {
+            var left = Math.Max(24, (ClientSize.Width - 243) / 2);
+            pictureBox1.Left = (ClientSize.Width - pictureBox1.Width) / 2;
+            label2.Left = (ClientSize.Width - label2.Width) / 2;
+            panel1.Left = left;
+            panel4.Left = left;
+            panel2.Left = left;
+            btnlogin.Left = left;
+            rememberUserCheckBox.Left = left;
+            btnsignin.Left = left + 127;
+            label3.Left = left + 25;
+            btnExit.Left = ClientSize.Width - btnExit.Width - 12;
+            panel1.Width = 243;
+            panel2.Width = 243;
+            panel4.Width = 243;
+            btnlogin.Width = 243;
+            btnsignin.Width = 116;
+            txtusername.Width = 204;
+            txtpass.Width = 204;
         }
 
         private async void Login_Load(object? sender, EventArgs e)
