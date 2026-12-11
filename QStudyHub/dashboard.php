@@ -27,6 +27,7 @@ $tasks = $planner->fetchAll();
 page_header('Dashboard', true);
 ?>
 <div class="d-flex justify-content-between align-items-center mb-4 dashboard-heading"><div><p class="text-primary fw-semibold mb-1">OVERVIEW</p><h1 class="h2 mb-0">Study dashboard</h1></div><a class="btn btn-primary" href="notes/">Manage notes</a></div>
+<div class="d-flex justify-content-between align-items-center mb-4"><div><p class="text-primary fw-semibold mb-1">OVERVIEW</p><h1 class="h2 mb-0">Study dashboard</h1></div><a class="btn btn-primary" href="notes/">Manage notes</a></div>
 <div class="row g-3 mb-4">
 <?php foreach ([['Assignments Completed', $summary['assignments_completed'], 'bi-check2-circle'], ['Study Goals Finished', $summary['goals_finished'], 'bi-trophy'], ['Review Materials', $summary['reviewers_read'], 'bi-book'], ['Notes Created', $summary['notes_count'], 'bi-journal-text']] as [$label, $value, $icon]): ?><div class="col-sm-6 col-xl-3"><div class="card border-0 shadow-sm h-100"><div class="card-body"><p class="text-secondary small mb-2"><?= e($label) ?></p><div class="display-6 fw-bold text-primary"><?= e((string) $value) ?></div></div></div></div><?php endforeach; ?>
 </div>
