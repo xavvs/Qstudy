@@ -132,6 +132,7 @@ public partial class Dashboard : Form
                 : header.Width - themeButton.Width - notificationButton.Width - 12;
             accountLabel.Left = header.Width - 210;
         }; return header;
+        header.Resize += (_, _) => { themeButton.Left = header.Width - 340; notificationButton.Left = header.Width - 285; accountLabel.Left = header.Width - 210; }; return header;
     }
 
     private Button ActionButton(string text, Action action, bool primary = false)
@@ -258,6 +259,41 @@ public partial class Dashboard : Form
     {
         var page = Page("Notes"); var bar = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 52 }; var search = new TextBox { PlaceholderText = "Search notes...", Width = 220 }; var filter = new ComboBox { Width = 130, DropDownStyle = ComboBoxStyle.DropDownList }; filter.Items.AddRange(new object[] { "All subjects", "Python", "Math", "Science" }); filter.SelectedIndex = 0; bar.Controls.Add(search); bar.Controls.Add(filter); bar.Controls.Add(ActionButton("+ New Note", () => EditNote(null), true)); page.Controls.Add(bar); var list = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true, Padding = new Padding(0, 8, 0, 12) }; void Reload() { list.Controls.Clear(); var subject = filter.SelectedIndex == 0 ? null : filter.Text; var notes = DemoDataStore.ListNotes(UserId, search.Text, subject).ToArray(); if (notes.Length == 0) list.Controls.Add(Empty("No notes match this filter.", () => EditNote(null), "Create your first note")); foreach (var item in notes) { var note = item; var row = new FlowLayoutPanel { Width = 950, Height = 96, WrapContents = false, Padding = new Padding(0, 4, 0, 4) }; var preview = new Panel { Width = 570, Height = 86, BackColor = Soft, Padding = new Padding(12, 8, 12, 6), Cursor = Cursors.Hand }; preview.Controls.Add(new Label { Text = $"{(note.IsPinned ? "* " : string.Empty)}{note.Title}", ForeColor = Foreground, Font = new Font("Segoe UI", 10, FontStyle.Bold), Dock = DockStyle.Top, Height = 24 }); preview.Controls.Add(new Label { Text = $"{note.Subject} - {note.UpdatedAt.ToLocalTime():MMM d, yyyy}", ForeColor = Muted, Dock = DockStyle.Top, Height = 20 }); preview.Controls.Add(new Label { Text = Preview(note.Content, 110), ForeColor = Foreground, Dock = DockStyle.Fill, AutoEllipsis = true }); preview.Click += (_, _) => EditNote(note); foreach (Control child in preview.Controls) child.Click += (_, _) => EditNote(note); row.Controls.Add(preview); row.Controls.Add(ActionButton("View/Edit", () => EditNote(note))); row.Controls.Add(ActionButton("Duplicate", () => { DemoDataStore.SaveNote(note with { NoteId = 0, Title = note.Title + " (Copy)" }); Toast("Note duplicated"); Reload(); })); row.Controls.Add(ActionButton("Delete", () => DeleteNote(note, Reload))); list.Controls.Add(row); } } search.TextChanged += (_, _) => Reload(); filter.SelectedIndexChanged += (_, _) => Reload(); page.Controls.Add(list); Reload(); return page;
     }
+
+    private Control ScheduleView()
+    {
+        var page = Page("Schedules");
+        var toolbar = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 52, FlowDirection = FlowDirection.LeftToRight, WrapContents = false };
+        toolbar.Controls.Add(new Label { Text = "Your upcoming schedule", ForeColor = Muted, AutoSize = true, Padding = new Padding(4, 10, 18, 0) });
+        toolbar.Controls.Add(ActionButton("+ Add Schedule", () => EditSchedule(null), true)); page.Controls.Add(toolbar);
+        var list = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true, Padding = new Padding(0, 4, 12, 18) };
+        var schedule = DemoDataStore.ListSchedules(UserId).OrderBy(item => item.StartsAt).ToArray();
+        if (schedule.Length == 0) list.Controls.Add(Empty("Your schedule is clear.", () => EditSchedule(null), "Add a schedule"));
+        foreach (var group in schedule.GroupBy(item => item.StartsAt.Date))
+        {
+            var events = group.OrderBy(item => item.StartsAt).ToArray();
+            var day = new Panel { Width = 950, Height = 58 + events.Length * 58, BackColor = Surface, Margin = new Padding(0, 0, 0, 12) };
+            var date = group.Key; var heading = new Label { Text = $"{date:dddd, MMMM d, yyyy}{(date == DateTime.Today ? "    TODAY" : string.Empty)}", ForeColor = Foreground, Font = new Font("Segoe UI", 11, FontStyle.Bold) };
+            var eventList = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = false };
+            foreach (var item in events)
+            {
+                var value = item; var row = new FlowLayoutPanel { Width = 900, Height = 52, WrapContents = false, BackColor = Soft, Margin = new Padding(0, 2, 0, 4), Padding = new Padding(8, 4, 4, 4) };
+                row.Controls.Add(new Label { Text = $"{item.StartsAt:h:mm tt}\n{item.EndsAt:h:mm tt}", ForeColor = Blue, Font = new Font("Segoe UI", 9, FontStyle.Bold), TextAlign = ContentAlignment.MiddleCenter, Width = 105, Height = 42 });
+                row.Controls.Add(new Label { Text = $"{item.Title}\n{item.Subject ?? "No subject"}{(string.IsNullOrWhiteSpace(item.Location) ? string.Empty : $"    {item.Location}")}", ForeColor = Foreground, Font = new Font("Segoe UI", 9), Width = 620, Height = 42, Padding = new Padding(8, 3, 0, 0) });
+                row.Controls.Add(ActionButton("Edit", () => EditSchedule(value))); row.Controls.Add(ActionButton("Delete", async () => { if (Confirm("Delete this schedule?")) { DemoDataStore.DeleteSchedule(UserId, value.ScheduleId); Toast("Schedule deleted"); await RefreshCurrentSectionAsync(); } })); eventList.Controls.Add(row);
+            }
+            heading.Bounds = new Rectangle(14, 10, day.Width - 28, 30); eventList.Bounds = new Rectangle(14, 44, day.Width - 28, day.Height - 54); day.Controls.Add(eventList); day.Controls.Add(heading); heading.BringToFront(); list.Controls.Add(day);
+        }
+        page.Controls.Add(list); return page;
+    }
+    private Control PlannerView()
+    {
+        var page = Page("Study Planner");
+        var toolbar = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 58, WrapContents = false };
+        var tasks = DemoDataStore.ListTasks(UserId); var completed = tasks.Count(item => item.Status.Equals("Completed", StringComparison.OrdinalIgnoreCase));
+        toolbar.Controls.Add(new Label { Text = $"{completed} of {tasks.Count} tasks completed    Plan your week with focus", ForeColor = Muted, AutoSize = true, Padding = new Padding(4, 10, 20, 0) }); toolbar.Controls.Add(ActionButton("+ Add Task", () => EditTask(null), true)); page.Controls.Add(toolbar);
+        var board = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 1, Padding = new Padding(0, 4, 12, 14) }; board.RowStyles.Add(new RowStyle(SizeType.Percent, 100)); for (var i = 0; i < 3; i++) board.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.33f));
+        AddColumn(0, "To do", "Pending", Color.FromArgb(100, 116, 139)); AddColumn(1, "In progress", "In Progress", Color.FromArgb(37, 99, 235)); AddColumn(2, "Completed", "Completed", Color.FromArgb(22, 163, 74)); page.Controls.Add(board); return page;
 
     private Control ScheduleView()
     {
