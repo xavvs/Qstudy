@@ -1,0 +1,25 @@
+-- QStudy Hub compatibility migration for the live legacy schema.
+-- Run against qstudyhub after a backup. Safe to rerun.
+
+SET @db_name = DATABASE();
+
+SET @sql = (SELECT IF(EXISTS (SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA=@db_name AND TABLE_NAME='assignments' AND COLUMN_NAME='priority'), 'SELECT 1', 'ALTER TABLE assignments ADD COLUMN priority ENUM(\'Low\',\'Medium\',\'High\') NOT NULL DEFAULT \'Medium\''));
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @sql = (SELECT IF(EXISTS (SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA=@db_name AND TABLE_NAME='reviewers' AND COLUMN_NAME='category'), 'SELECT 1', 'ALTER TABLE reviewers ADD COLUMN category VARCHAR(120) NULL'));
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @sql = (SELECT IF(EXISTS (SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA=@db_name AND TABLE_NAME='schedules' AND COLUMN_NAME='title'), 'SELECT 1', 'ALTER TABLE schedules ADD COLUMN title VARCHAR(180) NOT NULL DEFAULT \'Untitled schedule\''));
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @sql = (SELECT IF(EXISTS (SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA=@db_name AND TABLE_NAME='schedules' AND COLUMN_NAME='schedule_type'), 'SELECT 1', 'ALTER TABLE schedules ADD COLUMN schedule_type ENUM(\'Class\',\'Exam\',\'Event\') NOT NULL DEFAULT \'Event\''));
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @sql = (SELECT IF(EXISTS (SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA=@db_name AND TABLE_NAME='schedules' AND COLUMN_NAME='starts_at'), 'SELECT 1', 'ALTER TABLE schedules ADD COLUMN starts_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP'));
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @sql = (SELECT IF(EXISTS (SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA=@db_name AND TABLE_NAME='schedules' AND COLUMN_NAME='ends_at'), 'SELECT 1', 'ALTER TABLE schedules ADD COLUMN ends_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP'));
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+UPDATE schedules SET title = COALESCE(NULLIF(title, ''), CONCAT('Schedule ', schedule_id));
+UPDATE schedules SET ends_at = starts_at WHERE ends_at < starts_at;

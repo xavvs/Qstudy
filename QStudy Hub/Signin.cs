@@ -3,6 +3,7 @@ using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using System.Windows.Forms;
+using QStudy_Hub.Utilities;
 
 namespace QStudy_Hub
 {
@@ -24,7 +25,36 @@ namespace QStudy_Hub
         public Signin()
         {
             InitializeComponent();
+            BackColor = AuthenticationUi.PageBackground;
+            panel1.BackColor = AuthenticationUi.PageBackground;
+            Branding.ApplyLogo(pictureBox1, new Size(230, 230));
+            pictureBox1.Location = new Point(37, 58);
+            pnlcontainer.BackColor = AuthenticationUi.Navy;
+            AuthenticationUi.StylePrimaryButton(btnsignin);
+            btnsignin.Size = new Size(243, 38);
+            btnsignin.Location = new Point(472, 372);
+            btnclose.FlatAppearance.MouseOverBackColor = Color.FromArgb(255, 230, 230);
+            foreach (var input in new[] { txtfullname, txtusername, txtemail, txtpassword, txtmobileno })
+            {
+                input.Font = new Font("Segoe UI", 10);
+                input.BackColor = Color.White;
+            }
+            AuthenticationUi.StyleInput(txtfullname, pnl_fullname);
+            AuthenticationUi.StyleInput(txtusername, pnl_username);
+            AuthenticationUi.StyleInput(txtemail, pnl_email);
+            AuthenticationUi.StyleInput(txtpassword, pnl_password);
+            AuthenticationUi.StyleInput(txtmobileno, pnl_number);
             txtpassword.UseSystemPasswordChar = true;
+            txtfullname.TabIndex = 0;
+            txtusername.TabIndex = 1;
+            txtemail.TabIndex = 2;
+            txtpassword.TabIndex = 3;
+            txtmobileno.TabIndex = 4;
+            btnsignin.TabIndex = 5;
+            btnclose.TabIndex = 6;
+            AcceptButton = btnsignin;
+            CancelButton = btnclose;
+            Shown += (_, _) => txtfullname.Focus();
         }
 
         private void ApplyPanelRounding()

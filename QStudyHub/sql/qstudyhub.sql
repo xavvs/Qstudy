@@ -13,10 +13,76 @@ CREATE TABLE IF NOT EXISTS users (
 	profile_picture VARCHAR(255) NULL,
 	created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
 	last_login TIMESTAMP NULL DEFAULT NULL,
+	remember_token_hash VARCHAR(128) NULL,
+	password_reset_token_hash VARCHAR(128) NULL,
+	password_reset_expires_at DATETIME NULL,
 	status ENUM('Active', 'Inactive') NOT NULL DEFAULT 'Active',
 	PRIMARY KEY (user_id),
 	UNIQUE KEY uq_users_email (email),
 	UNIQUE KEY uq_users_username (username)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS study_sessions (
+	 session_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+	 user_id INT UNSIGNED NOT NULL,
+	 started_at DATETIME NOT NULL,
+	 ended_at DATETIME NULL,
+	 minutes INT UNSIGNED NOT NULL DEFAULT 0,
+	 PRIMARY KEY (session_id),
+	 KEY idx_sessions_user_started (user_id, started_at),
+	 CONSTRAINT fk_sessions_user FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS activity_logs (
+	 activity_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+	 user_id INT UNSIGNED NOT NULL,
+	 activity_type VARCHAR(80) NOT NULL,
+	 entity_type VARCHAR(80) NULL,
+	 entity_id INT UNSIGNED NULL,
+	 description VARCHAR(500) NULL,
+	 created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+	 PRIMARY KEY (activity_id),
+	 KEY idx_activity_user_created (user_id, created_at),
+	 CONSTRAINT fk_activity_user FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS settings (
+	setting_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+	user_id INT UNSIGNED NOT NULL,
+	setting_key VARCHAR(120) NOT NULL,
+	setting_value TEXT NULL,
+	PRIMARY KEY (setting_id),
+	UNIQUE KEY uq_settings_user_key (user_id, setting_key),
+	CONSTRAINT fk_settings_user FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS courses (
+	course_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+	user_id INT UNSIGNED NOT NULL,
+	name VARCHAR(180) NOT NULL,
+	instructor VARCHAR(180) NULL,
+	room VARCHAR(120) NULL,
+	schedule_text VARCHAR(255) NULL,
+	color VARCHAR(20) NOT NULL DEFAULT '#2563EB',
+	PRIMARY KEY (course_id),
+	KEY idx_courses_user_name (user_id, name),
+	CONSTRAINT fk_courses_user FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS notes (
+	note_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+	user_id INT UNSIGNED NOT NULL,
+	title VARCHAR(180) NOT NULL,
+	subject VARCHAR(120) NOT NULL,
+	content MEDIUMTEXT NOT NULL,
+	is_pinned TINYINT(1) NOT NULL DEFAULT 0,
+	is_favorite TINYINT(1) NOT NULL DEFAULT 0,
+	is_completed TINYINT(1) NOT NULL DEFAULT 0,
+	created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+	updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+	PRIMARY KEY (note_id),
+	KEY idx_notes_user_updated (user_id, updated_at),
+	CONSTRAINT fk_notes_user FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
 CREATE TABLE IF NOT EXISTS flashcards (
@@ -32,31 +98,6 @@ CREATE TABLE IF NOT EXISTS flashcards (
 	KEY idx_flashcards_user_subject (user_id, subject),
 	CONSTRAINT fk_flashcards_user FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE,
 	CONSTRAINT fk_flashcards_note FOREIGN KEY (note_id) REFERENCES notes(note_id) ON DELETE SET NULL
-) ENGINE=InnoDB;
-
-CREATE TABLE IF NOT EXISTS settings (
-	setting_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
-	user_id INT UNSIGNED NOT NULL,
-	setting_key VARCHAR(120) NOT NULL,
-	setting_value TEXT NULL,
-	PRIMARY KEY (setting_id),
-	UNIQUE KEY uq_settings_user_key (user_id, setting_key),
-	CONSTRAINT fk_settings_user FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
-) ENGINE=InnoDB;
-
-CREATE TABLE IF NOT EXISTS notes (
-	note_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
-	user_id INT UNSIGNED NOT NULL,
-	title VARCHAR(180) NOT NULL,
-	subject VARCHAR(120) NOT NULL,
-	content MEDIUMTEXT NOT NULL,
-	is_pinned TINYINT(1) NOT NULL DEFAULT 0,
-	is_favorite TINYINT(1) NOT NULL DEFAULT 0,
-	created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-	updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-	PRIMARY KEY (note_id),
-	KEY idx_notes_user_updated (user_id, updated_at),
-	CONSTRAINT fk_notes_user FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
 CREATE TABLE IF NOT EXISTS schedules (
@@ -86,6 +127,7 @@ CREATE TABLE IF NOT EXISTS study_planner (
 	priority ENUM('Low', 'Medium', 'High') NOT NULL DEFAULT 'Medium',
 	status ENUM('Pending', 'In Progress', 'Completed') NOT NULL DEFAULT 'Pending',
 	created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+	completed_at DATETIME NULL,
 	PRIMARY KEY (planner_id),
 	KEY idx_planner_user_due (user_id, due_date, status),
 	CONSTRAINT fk_planner_user FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
@@ -101,6 +143,7 @@ CREATE TABLE IF NOT EXISTS assignments (
 	priority ENUM('Low', 'Medium', 'High') NOT NULL DEFAULT 'Medium',
 	status ENUM('Pending', 'In Progress', 'Completed') NOT NULL DEFAULT 'Pending',
 	created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+	completed_at DATETIME NULL,
 	PRIMARY KEY (assignment_id),
 	KEY idx_assignments_user_due (user_id, due_date, status),
 	CONSTRAINT fk_assignments_user FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
@@ -115,6 +158,8 @@ CREATE TABLE IF NOT EXISTS reviewers (
 	file_name VARCHAR(255) NOT NULL,
 	file_path VARCHAR(255) NOT NULL,
 	upload_date TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+	is_read TINYINT(1) NOT NULL DEFAULT 0,
+	read_at DATETIME NULL,
 	PRIMARY KEY (reviewer_id),
 	KEY idx_reviewers_user_date (user_id, upload_date),
 	CONSTRAINT fk_reviewers_user FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
